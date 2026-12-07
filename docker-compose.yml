@@ -1,0 +1,34 @@
+# Продакшен-вариант: LeadBridge + PostgreSQL.
+#   cp .env.example .env    # PUBLIC_URL, пароль админки, вебхук Битрикс24, токен бота, ключи Авито
+#   docker compose up -d --build
+# Демо: http://localhost:8050/demo, админка: /admin. Для вебхука Авито снаружи нужен HTTPS (nginx или Caddy).
+# Важно: один токен Telegram-бота - один запущенный экземпляр (getUpdates не делится между процессами).
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://leadbridge:${POSTGRES_PASSWORD:-leadbridge}@db:5432/leadbridge
+      DATA_DIR: /data
+    ports: ["8050:8050"]
+    volumes: [appdata:/data]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: leadbridge
+      POSTGRES_USER: leadbridge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-leadbridge}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadbridge -d leadbridge"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pg:
+  appdata:
